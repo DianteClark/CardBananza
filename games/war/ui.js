@@ -462,7 +462,7 @@ function renderBattle(field = {}) {
     h('button', { class: 'btn red', disabled: !canAct || !selected || null, onclick: doPlay }, 'Play card'),
   );
 
-  app.append(h('div', { class: 'screen', style: { animation: 'none' } },
+  app.append(h('div', { class: 'screen' },
     topbar(`Ante ${run.ante} · ${b.boss ? 'Boss' : W.BLIND_NAMES[run.blind]}`),
     stats,
     b.boss && h('div', { class: 'boss-bar' }, h('b', {}, b.boss.name), b.boss.desc),
@@ -820,9 +820,34 @@ function renderVictory() {
 }
 
 // ---------------------------------------------------------------- router
+let lastScreen = null;
+
+function screenKey() {
+  if (!run) return 'title';
+  if (ui.showBlind && run.phase === 'battle') return `blind-${run.ante}-${run.blind}`;
+  if (run.phase === 'battle') return `battle-${run.ante}-${run.blind}`;
+  return `${run.phase}-${run.ante}-${run.blind}`;
+}
+
 function render(field) {
-  app.innerHTML = '';
   if (!busy) saveRun();
+  const key = screenKey();
+  const changed = key !== lastScreen;
+  lastScreen = key;
+  // Keep the scroll position on in-place refreshes (buying, selling); start at the top on a new screen.
+  const scrollY = window.scrollY;
+  app.innerHTML = '';
+  draw(field);
+  const screen = app.firstElementChild;
+  if (changed) {
+    screen?.classList.add('enter');
+    window.scrollTo(0, 0);
+  } else {
+    window.scrollTo(0, scrollY);
+  }
+}
+
+function draw(field) {
   if (!run) return renderTitle();
   if (ui.showBlind && run.phase === 'battle') return renderBlind();
   switch (run.phase) {
@@ -834,8 +859,13 @@ function render(field) {
   }
 }
 
+// Only re-layout when the width changes. On phones the address bar showing/hiding while
+// scrolling fires resize with a new height only; re-rendering then caused a visible flicker.
 let rt;
+let lastWidth = window.innerWidth;
 window.addEventListener('resize', () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
   clearTimeout(rt);
   rt = setTimeout(() => { if (!busy) render(); }, 150);
 });

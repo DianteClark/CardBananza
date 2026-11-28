@@ -118,7 +118,9 @@
 .linkish { background: none; border: 0; color: var(--paper); text-decoration: underline; cursor: pointer; font-size: 12px; padding: 0; }
 
 /* ---------- screens ---------- */
-.screen { display: flex; flex-direction: column; gap: 10px; animation: rise .2s steps(3); }
+.screen { display: flex; flex-direction: column; gap: 10px; }
+/* Entry animation only when moving to a different screen, never on in-place refreshes. */
+.screen.enter { animation: rise .2s steps(3); }
 .logo { text-align: center; padding: 10px 0 0; }
 .logo h1 { font-size: 44px; margin: 0; line-height: .95; font-weight: normal; color: var(--paper); text-shadow: 3px 3px 0 var(--red); }
 .logo p { margin: 6px 0 0; opacity: .75; font-size: 14px; }
