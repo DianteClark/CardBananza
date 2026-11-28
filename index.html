@@ -19,11 +19,19 @@
     .game .info { flex: 1; }
     .game h2 { margin: 0; font-size: 24px; font-weight: normal; }
     .game p { margin: 4px 0 0; font-size: 13px; opacity: .8; line-height: 1.3; }
-    .tag { display: inline-block; font-size: 11px; padding: 2px 5px 1px; margin-top: 6px; }
-    .tag.live { background: var(--green); }
-    .tag.soon { background: var(--ink-2); }
-    .game.soon { opacity: .55; pointer-events: none; }
-    a.game:active { transform: translateY(3px); }
+    .game { align-items: flex-start; }
+    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .mode {
+      display: flex; flex-direction: column; gap: 3px; padding: 7px 6px 5px; text-decoration: none; text-align: center;
+      border: var(--px) solid var(--ink); color: var(--paper); box-shadow: 0 var(--px) 0 var(--ink);
+    }
+    .mode b { font-weight: normal; font-size: 15px; text-transform: uppercase; }
+    .mode small { font-size: 10px; opacity: .85; }
+    .mode.classic { background: var(--blue); }
+    .mode.remix { background: var(--red); }
+    .mode.soon { background: var(--ink-2); color: var(--paper-2); box-shadow: none; opacity: .7; }
+    a.mode:active { transform: translateY(var(--px)); box-shadow: none; }
+    .dim-all { opacity: .6; }
     footer { margin-top: 26px; font-size: 12px; opacity: .6; text-align: center; line-height: 1.5; }
     footer a { color: var(--paper); }
   </style>
@@ -48,15 +56,22 @@
 <script type="module">
   import { cardEl } from './shared/cards.js';
 
+  // Every game has a Classic mode (the real rules) and a Remix (the roguelike twist).
   const GAMES = [
-    { id: 'war', name: 'Plebes at War', href: 'games/war/', art: 'K_H', live: true,
-      desc: 'War, but you build the army. Hire rule-bending Generals, stack Wars for huge multipliers, and topple four Antes of bosses.' },
-    { id: 'solitaire', name: 'Solitaire Delve', art: 'A_S',
-      desc: 'Klondike as a dungeon crawl. Face-down cards hide traps and treasure.' },
-    { id: 'gofish', name: 'Go Fish: Tall Tales', art: 'A_D',
-      desc: 'Bluff and deduce against characters with tells. Collect lures that bend the rules.' },
-    { id: 'matches', name: 'Matches in the Dark', art: 'Q_C',
-      desc: 'Memory as push-your-luck horror. Every flip burns torchlight.' },
+    { name: 'War', art: 'K_H',
+      desc: 'Flip, compare, conquer. The Remix turns it into a deckbuilder with rule-bending Generals and bosses.',
+      classic: 'games/war/classic/',
+      remix: { name: 'Plebes at War', href: 'games/war/' } },
+    { name: 'Matches', art: 'Q_C',
+      desc: 'Memory: find every pair. Play solo, against the CPU, or pass the phone to a friend.',
+      classic: 'games/matches/classic/',
+      remix: { name: 'Matches in the Dark' } },
+    { name: 'Solitaire', art: 'A_S',
+      desc: 'Klondike. The Remix turns it into a dungeon crawl where face-down cards hide traps and treasure.',
+      remix: { name: 'Solitaire Delve' } },
+    { name: 'Go Fish', art: 'A_D',
+      desc: 'Ask for cards, make sets. The Remix adds bluffing rivals with tells, and lures that bend the rules.',
+      remix: { name: 'Tall Tales' } },
   ];
 
   const fan = document.getElementById('fan');
@@ -66,19 +81,32 @@
     fan.append(el);
   });
 
+  function modeBtn(label, sub, href, cls) {
+    const el = document.createElement(href ? 'a' : 'span');
+    el.className = 'mode ' + cls + (href ? '' : ' soon');
+    if (href) el.href = href;
+    el.innerHTML = '<b></b><small></small>';
+    el.querySelector('b').textContent = label;
+    el.querySelector('small').textContent = href ? sub : 'Coming soon';
+    return el;
+  }
+
   const list = document.getElementById('games');
   for (const g of GAMES) {
-    const a = document.createElement(g.live ? 'a' : 'div');
-    a.className = 'panel game' + (g.live ? '' : ' soon');
-    if (g.live) a.href = g.href;
-    a.append(cardEl(null, { scale: 0.7, anim: g.art }));
+    const card = document.createElement('div');
+    card.className = 'panel game' + (g.classic || g.remix.href ? '' : ' dim-all');
+    card.append(cardEl(null, { scale: 0.7, anim: g.art }));
     const info = document.createElement('div');
     info.className = 'info';
-    info.innerHTML = `<h2></h2><p></p><span class="tag ${g.live ? 'live' : 'soon'}">${g.live ? 'PLAY NOW' : 'COMING SOON'}</span>`;
+    info.innerHTML = '<h2></h2><p></p><div class="modes"></div>';
     info.querySelector('h2').textContent = g.name;
     info.querySelector('p').textContent = g.desc;
-    a.append(info);
-    list.append(a);
+    info.querySelector('.modes').append(
+      modeBtn('Classic', 'The real rules', g.classic, 'classic'),
+      modeBtn('Remix', g.remix.name, g.remix.href, 'remix'),
+    );
+    card.append(info);
+    list.append(card);
   }
 </script>
 </body>

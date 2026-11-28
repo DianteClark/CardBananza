@@ -1,0 +1,46 @@
+/* Matches — Classic */
+.logo h1 { text-shadow: 3px 3px 0 var(--blue); }
+
+.choice { display: grid; gap: 6px; }
+.choice.c3 { grid-template-columns: repeat(3, 1fr); }
+.choice.c4 { grid-template-columns: repeat(4, 1fr); }
+.opt {
+  background: var(--ink); color: var(--paper); border: var(--px) solid var(--ink-2);
+  padding: 9px 4px 7px; text-align: center; cursor: pointer; font-family: inherit; font-size: 15px;
+  display: flex; flex-direction: column; gap: 3px; align-items: center;
+}
+.opt small { font-size: 10px; opacity: .7; }
+.opt.on { border-color: var(--gold); color: var(--gold); }
+.best-line { text-align: center; font-size: 13px; min-height: 16px; }
+
+/* scoreboard */
+.scoreboard { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.scoreboard.vs { grid-template-columns: 1fr 1fr; }
+.pbox {
+  background: var(--ink); border: var(--px) solid var(--ink-2); padding: 6px 8px 5px; text-align: center;
+  transition: border-color .15s;
+}
+.pbox .k { font-size: 11px; opacity: .75; text-transform: uppercase; }
+.pbox .v { font-size: 24px; line-height: 1.1; }
+.pbox.active { border-color: var(--gold); }
+.pbox.p0 .v { color: #6fb0f0; }
+.pbox.p1 .v { color: #f07a82; }
+.turn-line { text-align: center; font-size: 15px; min-height: 18px; }
+
+/* board */
+.board { display: grid; gap: var(--gap); justify-content: center; margin: 2px auto 0; touch-action: manipulation; }
+.cell { position: relative; cursor: pointer; }
+.cell .pc { transition: opacity .25s; }
+.cell.matched .pc { opacity: .35; }
+.cell.matched::after {
+  content: ''; position: absolute; inset: 0; border: 3px solid var(--owner, var(--gold)); pointer-events: none;
+}
+.cell.o0 { --owner: #6fb0f0; }
+.cell.o1 { --owner: #f07a82; }
+.cell.pop { animation: cell-pop .3s steps(3); }
+@keyframes cell-pop { 50% { transform: scale(1.12) } }
+.cell.miss { animation: shake .3s steps(6); }
+
+.stars { text-align: center; font-size: 40px; color: var(--gold); letter-spacing: 6px; }
+.stars .off { color: var(--ink-2); }
+.foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

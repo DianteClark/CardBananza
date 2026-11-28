@@ -1,0 +1,24 @@
+/* War — Classic */
+.share { height: 12px; display: flex; border: 2px solid var(--ink-2); }
+.share > i { display: block; height: 100%; transition: width .35s ease-out; }
+.share .you { background: var(--blue); }
+.share .cpu { background: var(--red); }
+.counts { display: flex; justify-content: space-between; font-size: 14px; margin-top: -4px; }
+
+.table { display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative; }
+.pile { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.pile .n { font-size: 22px; }
+.duel { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 150px; position: relative; width: 100%; }
+.duel .slot.empty { border: var(--px) dashed var(--ink-2); }
+.duel .lbl { font-size: 11px; opacity: .7; text-transform: uppercase; text-align: center; margin-bottom: 3px; }
+.burn { display: flex; justify-content: center; gap: 2px; min-height: 22px; }
+.round-line { text-align: center; font-size: 15px; min-height: 18px; }
+.controls { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+.length-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opt {
+  background: var(--ink); color: var(--paper); border: var(--px) solid var(--ink-2); font-family: inherit;
+  padding: 10px 6px 8px; display: flex; flex-direction: column; gap: 4px; align-items: center; cursor: pointer; font-size: 16px;
+}
+.opt small { font-size: 11px; opacity: .75; }
+.opt.on { border-color: var(--gold); color: var(--gold); }
+.logo h1 { text-shadow: 3px 3px 0 var(--red); }

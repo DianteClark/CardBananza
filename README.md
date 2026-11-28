@@ -8,12 +8,14 @@ Built for phones: open the link and play in your mobile browser. There's no buil
 
 ## Games
 
-| Game | Based on | Status |
+Every game has two modes. **Classic** uses the real rules, and **Remix** is the roguelike twist built on top of them.
+
+| Game | Classic | Remix |
 |---|---|---|
-| **[Plebes at War](https://dianteclark.github.io/CardBananza/games/war/)** | War | Playable |
-| Solitaire Delve | Klondike | Planned |
-| Go Fish: Tall Tales | Go Fish | Planned |
-| Matches in the Dark | Memory / Concentration | Planned |
+| War | [Playable](https://dianteclark.github.io/CardBananza/games/war/classic/) | [Plebes at War](https://dianteclark.github.io/CardBananza/games/war/) |
+| Matches (Memory) | [Playable](https://dianteclark.github.io/CardBananza/games/matches/classic/): solo, vs CPU, 2 players | Matches in the Dark (planned) |
+| Solitaire | Planned | Solitaire Delve (planned) |
+| Go Fish | Planned | Tall Tales (planned) |
 
 ### Plebes at War
 
@@ -31,22 +33,23 @@ War, turned into a deckbuilder.
 ## Project layout
 
 ```
-index.html            launcher
-shared/               code every game uses
-  deck.js             deck/rank helpers, seeded RNG (no DOM)
-  cards.js            Pixel Plebes sprite + animation renderer
-  sfx.js              synthesized 8-bit sound effects
-  style.css           pixel UI kit + font
-assets/               card sheet, face-card animations, font
-games/war/            Plebes at War
-  engine.js           game rules (no DOM, simulatable)
-  ui.js, war.css      interface
-tools/sim-war.mjs     balance simulator: node tools/sim-war.mjs 2000
+index.html              launcher (Classic / Remix per game)
+shared/                 used by every game
+  deck.js               deck/rank helpers, seeded RNG (no DOM)
+  cards.js              Pixel Plebes sprite + animation renderer
+  ui.js, ui.css         popups, toasts, screens, top bar, storage helpers
+  sfx.js                synthesized 8-bit sound effects
+  style.css             base pixel styles + font
+assets/                 card sheet, face-card animations, font
+games/<game>/engine.js  pure game rules (no DOM)
+games/<game>/classic/   Classic mode
+games/war/              Plebes at War remix (engine.js, ui.js)
+tools/sim-war.mjs       balance simulator: node tools/sim-war.mjs 2000
 ```
 
-To add a game, create `games/<name>/`, reuse `shared/`, and add an entry to `GAMES` in `index.html`.
+To add a game, create `games/<name>/` with an `engine.js` (the classic rules) and a `classic/` page. The remix then builds on that engine. Register both in `GAMES` in `index.html`.
 
-Run it locally with `python3 -m http.server`, then open http://localhost:8000.
+Run it locally with `python3 -m http.server`, then open http://localhost:8000. The games are designed for phones.
 
 ## Credits
 

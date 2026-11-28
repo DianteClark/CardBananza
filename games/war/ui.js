@@ -3,11 +3,9 @@ import * as W from './engine.js';
 import { cardEl, preloadCards } from '../../shared/cards.js';
 import { sfx } from '../../shared/sfx.js';
 import { cardName, chipValue, SUIT_GLYPH, SUIT_COLOR } from '../../shared/deck.js';
+import { h, fmt, toast, openSheet, closeSheet, confirmSheet, mountScreen, onWidthChange, buzz, store } from '../../shared/ui.js';
 
 const app = document.getElementById('app');
-const sheetEl = document.getElementById('sheet');
-const sheetBg = document.getElementById('sheet-bg');
-const toastEl = document.getElementById('toast');
 
 let run = null;
 let busy = false;
@@ -15,51 +13,26 @@ let selected = null;
 let chosenKingdom = 'H';
 const ui = { showBlind: false };
 const refs = {};
-const SAVE_KEY = 'cb_war_run';
-const prefs = loadPrefs();
+const runSave = store('cb_war_run', null);
+const prefsStore = store('cb_war_prefs', {});
+const prefs = { fast: false, seenHowTo: false, ...prefsStore.get() };
+const savePrefs = () => prefsStore.set(prefs);
 
-function loadPrefs() {
-  try { return { fast: false, seenHowTo: false, ...JSON.parse(localStorage.getItem('cb_war_prefs')) }; }
-  catch (e) { return { fast: false, seenHowTo: false }; }
-}
-function savePrefs() {
-  try { localStorage.setItem('cb_war_prefs', JSON.stringify(prefs)); } catch (e) {}
-}
 // Persist the run in progress; finished runs clear the save. No run on screen = leave the save alone.
 function saveRun() {
   if (!run) return;
-  try {
-    if (['battle', 'reward', 'shop'].includes(run.phase)) localStorage.setItem(SAVE_KEY, W.serializeRun(run));
-    else localStorage.removeItem(SAVE_KEY);
-  } catch (e) {}
+  if (['battle', 'reward', 'shop'].includes(run.phase)) runSave.set(W.serializeRun(run));
+  else runSave.clear();
 }
-function clearSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-}
+const clearSave = () => runSave.clear();
 function loadSavedRun() {
-  try { const s = localStorage.getItem(SAVE_KEY); return s ? W.deserializeRun(s) : null; } catch (e) { return null; }
-}
-function buzz(ms) {
-  try { navigator.vibrate?.(ms); } catch (e) {}
+  const s = runSave.get();
+  if (!s) return null;
+  // Older saves stored the run object directly; newer ones store the serialized string.
+  return W.deserializeRun(typeof s === 'string' ? s : JSON.stringify(s));
 }
 
 // ---------------------------------------------------------------- helpers
-function h(tag, attrs = {}, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v == null || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'html') el.innerHTML = v;
-    else el.setAttribute(k, v);
-  }
-  for (const kid of kids.flat(Infinity)) {
-    if (kid == null || kid === false) continue;
-    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
-  }
-  return el;
-}
 const sleep = (ms) => new Promise((r) => setTimeout(r, prefs.fast ? ms * 0.45 : ms));
 const vw = () => Math.min(window.innerWidth, 540) - 20;
 const handScale = (n) => Math.max(0.55, Math.min(1.45, (vw() - (n - 1) * 6) / (n * 90)));
@@ -68,49 +41,6 @@ const bigScale = () => {
   if (window.innerHeight < 720) s = Math.min(s, 1.15);
   return s;
 };
-const fmt = (n) => (Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2).replace(/\.?0+$/, ''));
-
-function toast(msg, { kind = '', ms = 1500 } = {}) {
-  toastEl.textContent = msg;
-  toastEl.className = 'toast' + (kind ? ' ' + kind : '');
-  toastEl.classList.remove('hidden');
-  toastEl.style.animation = 'none';
-  void toastEl.offsetWidth;
-  toastEl.style.animation = '';
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => toastEl.classList.add('hidden'), ms);
-}
-
-// Bottom sheet: openSheet(title, ...content). Title gets a header with a close button.
-function openSheet(title, ...content) {
-  toastEl.classList.add('hidden');
-  sheetEl.innerHTML = '';
-  sheetEl.append(
-    h('div', { class: 'sheet-head' },
-      h('div', { class: 'sheet-title' }, title),
-      h('button', { class: 'icon-btn sheet-x', 'aria-label': 'Close', onclick: () => { sfx.click(); closeSheet(); } }, '✕'),
-    ),
-    ...content.flat().filter(Boolean),
-  );
-  sheetEl.classList.remove('hidden');
-  sheetBg.classList.remove('hidden');
-}
-function closeSheet() {
-  sheetEl.classList.add('hidden');
-  sheetBg.classList.add('hidden');
-}
-sheetBg.addEventListener('click', closeSheet);
-const sheetOpen = () => !sheetEl.classList.contains('hidden');
-
-function confirmSheet(title, text, yesLabel, onYes, yesClass = 'red') {
-  openSheet(title,
-    h('p', {}, text),
-    h('div', { class: 'btns' },
-      h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'),
-      h('button', { class: 'btn ' + yesClass, onclick: () => { closeSheet(); onYes(); } }, yesLabel),
-    ),
-  );
-}
 
 function loadBest() {
   try { return JSON.parse(localStorage.getItem('cb_war_best')) || null; } catch (e) { return null; }
@@ -222,6 +152,7 @@ function menuSheet() {
           clearSave(); run = null; busy = false; selected = null; render();
         }),
       }, 'Abandon run'),
+      h('a', { class: 'btn', href: 'classic/' }, 'Play Classic War'),
       h('a', { class: 'btn blue', href: '../../index.html' }, 'All games'),
     ),
   );
@@ -840,31 +771,15 @@ function renderVictory() {
 }
 
 // ---------------------------------------------------------------- router
-let lastScreen = null;
-
 function screenKey() {
   if (!run) return 'title';
   if (ui.showBlind && run.phase === 'battle') return `blind-${run.ante}-${run.blind}`;
-  if (run.phase === 'battle') return `battle-${run.ante}-${run.blind}`;
   return `${run.phase}-${run.ante}-${run.blind}`;
 }
 
 function render(field) {
   if (!busy) saveRun();
-  const key = screenKey();
-  const changed = key !== lastScreen;
-  lastScreen = key;
-  // Keep the scroll position on in-place refreshes (buying, selling); start at the top on a new screen.
-  const scrollY = window.scrollY;
-  app.innerHTML = '';
-  draw(field);
-  const screen = app.firstElementChild;
-  if (changed) {
-    screen?.classList.add('enter');
-    window.scrollTo(0, 0);
-  } else {
-    window.scrollTo(0, scrollY);
-  }
+  mountScreen(app, screenKey(), () => draw(field));
 }
 
 function draw(field) {
@@ -879,16 +794,7 @@ function draw(field) {
   }
 }
 
-// Only re-layout when the width changes. On phones the address bar showing/hiding while
-// scrolling fires resize with a new height only; re-rendering then caused a visible flicker.
-let rt;
-let lastWidth = window.innerWidth;
-window.addEventListener('resize', () => {
-  if (window.innerWidth === lastWidth) return;
-  lastWidth = window.innerWidth;
-  clearTimeout(rt);
-  rt = setTimeout(() => { if (!busy) render(); }, 150);
-});
+onWidthChange(() => { if (!busy) render(); });
 
 // Test hook (used by the headless playtest scripts).
 window.__war = { get run() { return run; }, W, render };
