@@ -799,11 +799,12 @@ function buyOrderFlow(idx) {
 function statsPanel() {
   const s = run.stats;
   return h('div', { class: 'panel rows' },
+    h('div', { class: 'sec-title' }, 'Whole run'),
     h('div', { class: 'r' }, h('span', {}, 'Battles won'), h('span', {}, s.battles)),
     h('div', { class: 'r' }, h('span', {}, 'Reached'), h('span', {}, `Ante ${run.ante} · ${W.BLIND_NAMES[run.blind]}`)),
     h('div', { class: 'r' }, h('span', {}, 'Best clash'), h('span', { class: 'gold-text' }, fmt(s.bestClash))),
-    h('div', { class: 'r' }, h('span', {}, 'Wars fought / won'), h('span', {}, `${s.wars} / ${s.warsWon || 0}`)),
-    h('div', { class: 'r' }, h('span', {}, 'Clashes won'), h('span', {}, `${s.wins} / ${s.clashes}`)),
+    h('div', { class: 'r' }, h('span', {}, 'Wars won'), h('span', {}, `${s.warsWon || 0} of ${s.wars}`)),
+    h('div', { class: 'r' }, h('span', {}, 'Clashes won'), h('span', {}, `${s.wins} of ${s.clashes}`)),
   );
 }
 
