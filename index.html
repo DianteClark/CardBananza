@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1c2c">
+  <title>CardBananza</title>
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="shared/style.css">
+  <style>
+    main { max-width: 640px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 14px 32px; }
+    header { text-align: center; padding: 18px 0 10px; }
+    header h1 { font-size: 46px; margin: 0; font-weight: normal; text-shadow: 3px 3px 0 var(--gold); line-height: 1; }
+    header p { margin: 8px 0 0; opacity: .75; }
+    .fan { display: flex; justify-content: center; margin: 14px 0 6px; height: 110px; }
+    .fan .pc { margin: 0 -18px; transform-origin: 50% 120%; }
+    .games { display: grid; gap: 12px; margin-top: 14px; }
+    .game { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
+    .game .info { flex: 1; }
+    .game h2 { margin: 0; font-size: 24px; font-weight: normal; }
+    .game p { margin: 4px 0 0; font-size: 13px; opacity: .8; line-height: 1.3; }
+    .tag { display: inline-block; font-size: 11px; padding: 2px 5px 1px; margin-top: 6px; }
+    .tag.live { background: var(--green); }
+    .tag.soon { background: var(--ink-2); }
+    .game.soon { opacity: .55; pointer-events: none; }
+    a.game:active { transform: translateY(3px); }
+    footer { margin-top: 26px; font-size: 12px; opacity: .6; text-align: center; line-height: 1.5; }
+    footer a { color: var(--paper); }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>CARD<br>BANANZA</h1>
+    <p>Classic card games, remixed into roguelikes.</p>
+    <div class="fan" id="fan"></div>
+  </header>
+
+  <section class="games" id="games"></section>
+
+  <footer>
+    Card art: <a href="https://greebles.itch.io/pixel-plebes">Pixel Plebes</a> by Devlyn JD ·
+    Font: <a href="https://yukipixels.itch.io/boldpixels">BoldPixels</a> by YukiPixels (CC BY-SA 4.0)<br>
+    <a href="https://github.com/DianteClark/CardBananza">Source on GitHub</a>
+  </footer>
+</main>
+
+<script type="module">
+  import { cardEl } from './shared/cards.js';
+
+  const GAMES = [
+    { id: 'war', name: 'Plebes at War', href: 'games/war/', art: 'K_H', live: true,
+      desc: 'War, but you build the army. Hire rule-bending Generals, stack Wars for huge multipliers, and topple four Antes of bosses.' },
+    { id: 'solitaire', name: 'Solitaire Delve', art: 'A_S',
+      desc: 'Klondike as a dungeon crawl. Face-down cards hide traps and treasure.' },
+    { id: 'gofish', name: 'Go Fish: Tall Tales', art: 'A_D',
+      desc: 'Bluff and deduce against characters with tells. Collect lures that bend the rules.' },
+    { id: 'matches', name: 'Matches in the Dark', art: 'Q_C',
+      desc: 'Memory as push-your-luck horror. Every flip burns torchlight.' },
+  ];
+
+  const fan = document.getElementById('fan');
+  ['A_H', 'K_D', 'Q_S', 'J_C', 'JOKER_T'].forEach((k, i, a) => {
+    const el = cardEl(null, { scale: 0.8, anim: k });
+    el.style.transform = `rotate(${(i - (a.length - 1) / 2) * 9}deg)`;
+    fan.append(el);
+  });
+
+  const list = document.getElementById('games');
+  for (const g of GAMES) {
+    const a = document.createElement(g.live ? 'a' : 'div');
+    a.className = 'panel game' + (g.live ? '' : ' soon');
+    if (g.live) a.href = g.href;
+    a.append(cardEl(null, { scale: 0.7, anim: g.art }));
+    const info = document.createElement('div');
+    info.className = 'info';
+    info.innerHTML = `<h2></h2><p></p><span class="tag ${g.live ? 'live' : 'soon'}">${g.live ? 'PLAY NOW' : 'COMING SOON'}</span>`;
+    info.querySelector('h2').textContent = g.name;
+    info.querySelector('p').textContent = g.desc;
+    a.append(info);
+    list.append(a);
+  }
+</script>
+</body>
+</html>

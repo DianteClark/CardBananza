@@ -1,0 +1,105 @@
+/* CardBananza — shared pixel UI */
+@font-face {
+  font-family: 'BoldPixels';
+  src: url('../assets/fonts/boldpixels.woff2') format('woff2'),
+       url('../assets/fonts/boldpixels.woff') format('woff');
+  font-display: block;
+}
+
+:root {
+  --ink: #2a2838;
+  --ink-2: #3b3850;
+  --paper: #eeeadb;
+  --paper-2: #d9d3bf;
+  --felt: #1e1c2c;
+  --felt-2: #282640;
+  --red: #d8323c;
+  --blue: #3a7fc0;
+  --purple: #8a3fa0;
+  --green: #2f9a54;
+  --gold: #f2b233;
+  --chips: #3a7fc0;
+  --mult: #d8323c;
+  --px: 3px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: 'BoldPixels', ui-monospace, monospace;
+  color: var(--paper);
+  background-color: var(--felt);
+  background-image:
+    radial-gradient(circle at 50% 30%, var(--felt-2) 0%, var(--felt) 70%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.015) 0 2px, transparent 2px 6px);
+  background-attachment: fixed;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+  letter-spacing: .5px;
+}
+button { font-family: inherit; }
+
+/* ---------- Pixel card sprites ---------- */
+.pc {
+  --s: 1;
+  width: calc(90px * var(--s));
+  height: calc(126px * var(--s));
+  flex: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background-repeat: no-repeat;
+}
+.pc-sheet {
+  background-size: calc(1260px * var(--s)) calc(630px * var(--s));
+  background-position: calc(-90px * var(--s) * var(--c)) calc(-126px * var(--s) * var(--r));
+}
+.pc-anim {
+  background-size: calc(720px * var(--s)) calc(126px * var(--s));
+  animation: pc-anim 1.1s steps(8) infinite;
+}
+@keyframes pc-anim {
+  from { background-position: 0 0; }
+  to { background-position: calc(-720px * var(--s)) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-anim { animation: none; }
+}
+
+/* ---------- Pixel panels & buttons ---------- */
+.panel {
+  background: var(--ink);
+  border: var(--px) solid var(--paper);
+  box-shadow: 0 0 0 var(--px) var(--ink), var(--px) var(--px) 0 var(--px) rgba(0,0,0,.5);
+  padding: 10px;
+}
+.btn {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  padding: 10px 14px 9px;
+  color: var(--fg);
+  background: var(--bg);
+  border: var(--px) solid var(--ink);
+  box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 rgba(0,0,0,.25), 0 var(--px) 0 var(--ink);
+  cursor: pointer;
+  text-transform: uppercase;
+  touch-action: manipulation;
+}
+.btn:active:not(:disabled) { transform: translateY(var(--px)); box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 rgba(0,0,0,.25); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.red { --bg: var(--red); --fg: var(--paper); }
+.btn.blue { --bg: var(--blue); --fg: var(--paper); }
+.btn.green { --bg: var(--green); --fg: var(--paper); }
+.btn.gold { --bg: var(--gold); --fg: var(--ink); }
+.btn.purple { --bg: var(--purple); --fg: var(--paper); }
+.btn.small { font-size: 14px; padding: 6px 9px 5px; }
+
+.gold-text { color: var(--gold); }
+.red-text { color: var(--red); }
+.blue-text { color: #6fb0f0; }
+.dim { opacity: .65; }
+.hidden { display: none !important; }
