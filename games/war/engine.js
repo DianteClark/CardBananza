@@ -1,6 +1,6 @@
 // PLEBES AT WAR — roguelike War. Pure game logic, no DOM, so it can be simulated in Node.
 import {
-  makeCard, fullDeck, shuffle, sample, pick, chipValue, mulberry32, RANKS,
+  makeCard, fullDeck, shuffle, sample, pick, chipValue, makeRng, syncUid, RANKS,
 } from '../../shared/deck.js';
 
 // ---------------------------------------------------------------- constants
@@ -50,7 +50,8 @@ export const BOSSES = [
 ];
 
 // ---------------------------------------------------------------- generals (the "Jokers")
-// Hooks: onWin(ctx), onLose(ctx) -> chips; mods: static rule changes.
+// Hooks: onWin(ctx, inst) adds chips/mult/gold (ctx.dry = preview only, don't mutate);
+// onBattleWon(inst); secondWind flag; mods: static rule changes.
 export const GENERALS = [
   { id: 'redhold_captain', name: 'Redhold Captain', art: 'J_H', cost: 4, rarity: 'common',
     desc: 'Winning Hearts give +3 Mult.',
@@ -98,7 +99,7 @@ export const GENERALS = [
     onWin: (c) => c.b.lost.length > 0 && c.mult(3 * c.b.lost.length) },
   { id: 'second_wind', name: 'Second Wind', art: 'Q_H', cost: 5, rarity: 'uncommon',
     desc: 'Lost clashes still score their chips (x1).',
-    onLose: () => true },
+    secondWind: true },
   { id: 'opening_volley', name: 'Opening Volley', art: 'A_H', cost: 6, rarity: 'uncommon',
     desc: 'First clash of each battle: x3 Mult.',
     onWin: (c) => c.b.clashNo === 1 && c.xmult(3) },
@@ -117,8 +118,9 @@ export const GENERALS = [
   { id: 'veteran', name: 'Grizzled Veteran', art: 'K_H', cost: 7, rarity: 'rare', scaling: true,
     desc: 'Gains +2 Mult each time you win a War. (Currently +{n})',
     onWin: (c, g) => {
-      if (c.depth > 0) { g.n = (g.n || 0) + 2; }
-      g.n && c.mult(g.n);
+      const n = (g.n || 0) + (c.depth > 0 ? 2 : 0);
+      if (!c.dry) g.n = n;
+      n && c.mult(n);
     } },
   { id: 'war_chest', name: 'War Chest', art: 'A_D', cost: 5, rarity: 'common',
     desc: 'Win a War: earn $3.',
@@ -127,6 +129,14 @@ export const GENERALS = [
     desc: 'Gains x0.25 Mult per battle won. (Currently x{x})',
     onWin: (c, g) => (g.x || 1) > 1 && c.xmult(g.x),
     onBattleWon: (g) => { g.x = (g.x || 1) + 0.25; } },
+  { id: 'shield_wall', name: 'Shield Wall', art: 'K_S', cost: 5, rarity: 'uncommon',
+    desc: 'The first card you would lose each battle returns to your deck instead.', mods: { shield: true } },
+  { id: 'rearguard', name: 'Rearguard', art: 'Q_S', cost: 4, rarity: 'common',
+    desc: '+2 Mult for each Swap you have left.',
+    onWin: (c) => c.b.swapsLeft > 0 && c.mult(2 * c.b.swapsLeft) },
+  { id: 'executioner', name: 'Executioner', art: 'J_S', cost: 6, rarity: 'uncommon',
+    desc: 'Beat an enemy J, Q or K: x2 Mult.',
+    onWin: (c) => c.theirs.rank >= 11 && c.theirs.rank <= 13 && c.xmult(2) },
 ];
 export const GENERAL_BY_ID = Object.fromEntries(GENERALS.map((g) => [g.id, g]));
 
@@ -154,7 +164,7 @@ export const ENCH = {
 // ---------------------------------------------------------------- run
 export function newRun(kingdomId, seed = (Math.random() * 2 ** 31) | 0) {
   const k = KINGDOMS.find((x) => x.id === kingdomId) || KINGDOMS[0];
-  const rng = mulberry32(seed);
+  const rng = makeRng(seed);
   const run = {
     seed, rng, kingdom: k.id,
     ante: 1, blind: 0, gold: BASE.gold,
@@ -260,15 +270,6 @@ export function compare(run, mine, theirs) {
   return a > t ? 'win' : 'lose';
 }
 
-// Preview for UI: what would happen if this card is played now.
-export function preview(run, cardId) {
-  const b = run.battle;
-  const mine = b.hand.find((c) => c.id === cardId);
-  const theirs = enemyFront(run);
-  if (!mine || !theirs) return null;
-  return compare(run, mine, theirs);
-}
-
 export function swap(run, cardId) {
   const b = run.battle;
   if (b.swapsLeft <= 0 || b.result) return false;
@@ -318,16 +319,10 @@ export function play(run, cardId) {
   return finishClash(run, res, outcome);
 }
 
-function finishClash(run, res, outcome) {
+// Score a pot. Pure when dry=true (used for the live preview); otherwise scaling Generals update.
+function scorePot(run, { outcome, mine, theirs, pot, depth, dry }) {
   const b = run.battle;
-  const { mine } = res;
-  const depth = b.depth;
-  res.outcome = outcome;
-  res.depth = depth;
-  const pot = b.pot;
   const plague = b.boss?.id === 'plague';
-
-  // Base chips: every card in the pot (yours and theirs).
   let chips = 0;
   for (const p of pot) {
     let v = chipValue(p.card.rank);
@@ -336,20 +331,17 @@ function finishClash(run, res, outcome) {
   }
   let mult = 1;
   let xm = 1;
-  const steps = [{ kind: 'base', label: `${pot.length} cards in the pot`, chips, mult }];
   let goldGain = 0;
-
+  const steps = [{ kind: 'base', label: `${pot.length} cards in the pot`, chips, mult }];
   const ctx = {
-    run, b, mine, theirs: res.theirs, pot, depth,
+    run, b, mine, theirs, pot, depth, dry, _label: '',
     chips: (n, label) => { chips += n; steps.push({ kind: 'chips', n, label: label || ctx._label }); return true; },
     mult: (n, label) => { mult += n; steps.push({ kind: 'mult', n, label: label || ctx._label }); return true; },
     xmult: (n, label) => { xm *= n; steps.push({ kind: 'xmult', n, label: label || ctx._label }); return true; },
     gold: (n, label) => { goldGain += n; steps.push({ kind: 'gold', n, label: label || ctx._label }); return true; },
-    _label: '',
   };
 
   if (outcome === 'win') {
-    // Card enchantments.
     if (mine.ench === 'steel') ctx.chips(8, 'Steel');
     if (mine.ench === 'banner') ctx.mult(4, 'Banner');
     if (mine.ench === 'gilded') ctx.gold(2, 'Gilded');
@@ -357,32 +349,65 @@ function finishClash(run, res, outcome) {
       const def = GENERAL_BY_ID[g.id];
       if (def.onWin) { ctx._label = def.name; def.onWin(ctx, g); }
     }
-    if (depth > 0) {
-      const base = hasMod(run, 'warBase') ? 3 : 2;
-      ctx.xmult(Math.pow(base, depth), depth > 1 ? `War x${depth}` : 'War!');
-      run.stats.warsWon = (run.stats.warsWon || 0) + 1;
-    }
-    res.chips = chips;
-    res.mult = Math.round(mult * xm * 100) / 100;
-    res.gain = Math.floor(chips * mult * xm);
+    if (depth > 0) ctx.xmult(warMultiplier(run, depth), depth > 1 ? `War x${depth}` : 'War!');
+    return { steps, goldGain, chips, mult: Math.round(mult * xm * 100) / 100, gain: Math.floor(chips * mult * xm) };
+  }
+  if (hasHook(run, 'secondWind')) {
+    steps.push({ kind: 'note', label: 'Second Wind' });
+    return { steps, goldGain: 0, chips, mult: 1, gain: chips };
+  }
+  return { steps, goldGain: 0, chips: 0, mult: 0, gain: 0 };
+}
+
+export function warMultiplier(run, depth) {
+  return Math.pow(hasMod(run, 'warBase') ? 3 : 2, depth);
+}
+function hasHook(run, key) {
+  return run.generals.some((g) => GENERAL_BY_ID[g.id][key]);
+}
+
+// Live preview for the UI: what playing this card right now would do.
+export function previewClash(run, cardId) {
+  const b = run.battle;
+  const mine = b.hand.find((c) => c.id === cardId);
+  const theirs = enemyFront(run);
+  if (!mine || !theirs) return null;
+  const outcome = compare(run, mine, theirs);
+  if (outcome === 'tie') {
+    return { outcome, nextMult: warMultiplier(run, b.depth + 1), potSize: b.pot.length + 8 };
+  }
+  const pot = [...b.pot, { card: mine, enemy: false }, { card: theirs, enemy: true }];
+  return { outcome, ...scorePot(run, { outcome, mine, theirs, pot, depth: b.depth, dry: true }) };
+}
+
+function finishClash(run, res, outcome) {
+  const b = run.battle;
+  const { mine } = res;
+  const depth = b.depth;
+  const pot = b.pot;
+  res.outcome = outcome;
+  res.depth = depth;
+  const sc = scorePot(run, { outcome, mine, theirs: res.theirs, pot, depth, dry: false });
+  Object.assign(res, sc);
+
+  if (outcome === 'win') {
+    if (depth > 0) run.stats.warsWon = (run.stats.warsWon || 0) + 1;
     b.streak++;
     run.stats.wins++;
     // Your cards return to the discard; enemy cards become spoils you may recruit later.
     for (const p of pot) (p.enemy ? b.spoils : b.discard).push(p.card);
   } else {
-    const sw = run.generals.some((g) => GENERAL_BY_ID[g.id].onLose);
-    if (sw) {
-      steps.push({ kind: 'note', label: 'Second Wind' });
-      res.chips = chips;
-      res.mult = 1;
-      res.gain = chips;
-    }
     b.streak = 0;
+    // Shield Wall: the first card you would lose each battle escapes back to your deck.
+    if (hasMod(run, 'shield') && !b.shieldUsed) {
+      b.shieldUsed = true;
+      res.shielded = mine;
+      b.discard.push(mine);
+      pot.splice(pot.findIndex((p) => p.card === mine), 1);
+    }
     for (const p of pot) (p.enemy ? b.enemyDiscard : b.lost).push(p.card);
   }
-  res.steps = steps;
-  res.goldGain = goldGain;
-  run.gold += goldGain;
+  run.gold += res.goldGain;
   b.score += res.gain;
   run.stats.bestClash = Math.max(run.stats.bestClash, res.gain);
   b.pot = [];
@@ -392,7 +417,7 @@ function finishClash(run, res, outcome) {
   refill(run);
 
   if (b.score >= b.target) b.result = 'won';
-  else if (b.clashesLeft <= 0 || (!b.hand.length)) b.result = 'lost';
+  else if (b.clashesLeft <= 0 || !b.hand.length) b.result = 'lost';
   res.battleResult = b.result;
   if (b.result === 'won') onBattleWon(run);
   if (b.result === 'lost') run.phase = 'gameover';
@@ -422,6 +447,7 @@ function onBattleWon(run) {
 export function recruit(run, cardId) {
   const c = run.spoils?.find((x) => x.id === cardId);
   if (c) run.deck.push(makeCard(c.rank, c.suit));
+  else run.gold += 1; // ransom: skipping the recruit pays $1
   run.spoils = null;
   openShop(run);
 }
@@ -521,6 +547,26 @@ export function nextBattle(run) {
 export function goEndless(run) {
   run.endless = true;
   return startBattle(run);
+}
+
+// ---------------------------------------------------------------- save / resume
+const SAVE_VERSION = 1;
+export function serializeRun(run) {
+  return JSON.stringify({ ...run, rng: undefined, rngState: run.rng.s, v: SAVE_VERSION });
+}
+export function deserializeRun(str) {
+  try {
+    const d = JSON.parse(str);
+    if (!d || d.v !== SAVE_VERSION) return null;
+    d.rng = makeRng(0);
+    d.rng.s = d.rngState >>> 0;
+    let max = 0;
+    for (const m of str.matchAll(/"id":(\d+)/g)) max = Math.max(max, +m[1]);
+    syncUid(max);
+    return d;
+  } catch (e) {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------- simple AI (used by the simulator / hint)

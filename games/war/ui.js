@@ -2,7 +2,7 @@
 import * as W from './engine.js';
 import { cardEl, preloadCards } from '../../shared/cards.js';
 import { sfx } from '../../shared/sfx.js';
-import { cardName } from '../../shared/deck.js';
+import { cardName, chipValue, SUIT_GLYPH, SUIT_COLOR } from '../../shared/deck.js';
 
 const app = document.getElementById('app');
 const sheetEl = document.getElementById('sheet');
@@ -15,6 +15,33 @@ let selected = null;
 let chosenKingdom = 'H';
 const ui = { showBlind: false };
 const refs = {};
+const SAVE_KEY = 'cb_war_run';
+const prefs = loadPrefs();
+
+function loadPrefs() {
+  try { return { fast: false, seenHowTo: false, ...JSON.parse(localStorage.getItem('cb_war_prefs')) }; }
+  catch (e) { return { fast: false, seenHowTo: false }; }
+}
+function savePrefs() {
+  try { localStorage.setItem('cb_war_prefs', JSON.stringify(prefs)); } catch (e) {}
+}
+// Persist the run in progress; finished runs clear the save. No run on screen = leave the save alone.
+function saveRun() {
+  if (!run) return;
+  try {
+    if (['battle', 'reward', 'shop'].includes(run.phase)) localStorage.setItem(SAVE_KEY, W.serializeRun(run));
+    else localStorage.removeItem(SAVE_KEY);
+  } catch (e) {}
+}
+function clearSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+function loadSavedRun() {
+  try { const s = localStorage.getItem(SAVE_KEY); return s ? W.deserializeRun(s) : null; } catch (e) { return null; }
+}
+function buzz(ms) {
+  try { navigator.vibrate?.(ms); } catch (e) {}
+}
 
 // ---------------------------------------------------------------- helpers
 function h(tag, attrs = {}, ...kids) {
@@ -33,7 +60,7 @@ function h(tag, attrs = {}, ...kids) {
   }
   return el;
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((r) => setTimeout(r, prefs.fast ? ms * 0.45 : ms));
 const vw = () => Math.min(window.innerWidth, 540) - 20;
 const handScale = (n) => Math.max(0.55, Math.min(1.45, (vw() - (n - 1) * 6) / (n * 90)));
 const bigScale = () => {
@@ -43,8 +70,9 @@ const bigScale = () => {
 };
 const fmt = (n) => (Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2).replace(/\.?0+$/, ''));
 
-function toast(msg, ms = 1300) {
+function toast(msg, { kind = '', ms = 1500 } = {}) {
   toastEl.textContent = msg;
+  toastEl.className = 'toast' + (kind ? ' ' + kind : '');
   toastEl.classList.remove('hidden');
   toastEl.style.animation = 'none';
   void toastEl.offsetWidth;
@@ -53,9 +81,17 @@ function toast(msg, ms = 1300) {
   toast.t = setTimeout(() => toastEl.classList.add('hidden'), ms);
 }
 
-function openSheet(...content) {
+// Bottom sheet: openSheet(title, ...content). Title gets a header with a close button.
+function openSheet(title, ...content) {
+  toastEl.classList.add('hidden');
   sheetEl.innerHTML = '';
-  sheetEl.append(...content.flat());
+  sheetEl.append(
+    h('div', { class: 'sheet-head' },
+      h('div', { class: 'sheet-title' }, title),
+      h('button', { class: 'icon-btn sheet-x', 'aria-label': 'Close', onclick: () => { sfx.click(); closeSheet(); } }, '✕'),
+    ),
+    ...content.flat().filter(Boolean),
+  );
   sheetEl.classList.remove('hidden');
   sheetBg.classList.remove('hidden');
 }
@@ -64,6 +100,17 @@ function closeSheet() {
   sheetBg.classList.add('hidden');
 }
 sheetBg.addEventListener('click', closeSheet);
+const sheetOpen = () => !sheetEl.classList.contains('hidden');
+
+function confirmSheet(title, text, yesLabel, onYes, yesClass = 'red') {
+  openSheet(title,
+    h('p', {}, text),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'),
+      h('button', { class: 'btn ' + yesClass, onclick: () => { closeSheet(); onYes(); } }, yesLabel),
+    ),
+  );
+}
 
 function loadBest() {
   try { return JSON.parse(localStorage.getItem('cb_war_best')) || null; } catch (e) { return null; }
@@ -102,29 +149,26 @@ function generalCard(inst, scale) {
 
 function generalSheet(inst, { sellIdx } = {}) {
   const def = W.GENERAL_BY_ID[inst.id];
-  const btns = [h('button', { class: 'btn', onclick: closeSheet }, 'Close')];
-  if (sellIdx != null) {
-    btns.unshift(h('button', {
-      class: 'btn red',
-      onclick: () => {
-        const v = W.sellGeneral(run, sellIdx);
-        sfx.coin();
-        toast(`Sold for $${v}`);
-        closeSheet();
-        render();
-      },
-    }, `Sell $${W.sellValue(inst)}`));
-  }
-  openSheet(
-    h('div', { class: 'row' },
+  openSheet(def.name,
+    h('div', { class: 'detail' },
       cardEl(null, { scale: 1.1, anim: def.art }),
-      h('div', {},
-        h('h3', {}, def.name),
-        h('div', { class: 'rar ' + def.rarity }, def.rarity),
-        h('p', {}, W.generalDesc(inst)),
+      h('div', { class: 'detail-body' },
+        h('div', { class: 'rar ' + def.rarity }, def.rarity + ' General'),
+        h('p', { class: 'detail-desc' }, W.generalDesc(inst)),
+        h('div', { class: 'dim small' }, `Hire cost $${def.cost} · sells for $${W.sellValue(inst)}`),
       ),
     ),
-    h('div', { class: 'btns' }, btns),
+    sellIdx != null && h('div', { class: 'btns' },
+      h('button', {
+        class: 'btn red',
+        onclick: () => confirmSheet('Sell General?', `Sell ${def.name} for $${W.sellValue(inst)}? Any progress it has built up is lost.`, 'Sell', () => {
+          const v = W.sellGeneral(run, sellIdx);
+          sfx.coin();
+          toast(`${def.name} sold for $${v}`, { kind: 'gold' });
+          render();
+        }),
+      }, `Sell for $${W.sellValue(inst)}`),
+    ),
   );
 }
 
@@ -144,49 +188,67 @@ function generalsStrip(scale = 0.62, { sell = false } = {}) {
 }
 
 function topbar(title) {
+  const mute = h('button', {
+    class: 'icon-btn' + (sfx.muted ? ' dim' : ''), 'aria-label': 'Toggle sound',
+    onclick: (e) => { const m = sfx.toggle(); e.currentTarget.classList.toggle('dim', m); e.currentTarget.textContent = m ? 'SFX OFF' : 'SFX'; },
+  }, sfx.muted ? 'SFX OFF' : 'SFX');
   return h('div', { class: 'topbar' },
-    h('button', { class: 'icon-btn', 'aria-label': 'Menu', onclick: menuSheet }, '≡'),
+    h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', onclick: menuSheet }, '≡'),
     h('div', { class: 'title' }, title),
-    h('button', {
-      class: 'icon-btn', 'aria-label': 'Sound',
-      onclick: (e) => { const m = sfx.toggle(); e.currentTarget.textContent = m ? '♪̸' : '♪'; },
-    }, sfx.muted ? '♪̸' : '♪'),
+    mute,
     h('div', { class: 'money' }, `$${run.gold}`),
   );
 }
 
 function menuSheet() {
   sfx.click();
-  openSheet(
-    h('h3', {}, 'Menu'),
+  const fastBtn = h('button', {
+    class: 'btn' + (prefs.fast ? ' green' : ''),
+    onclick: () => {
+      prefs.fast = !prefs.fast;
+      savePrefs();
+      fastBtn.textContent = `Fast animations: ${prefs.fast ? 'ON' : 'OFF'}`;
+      fastBtn.classList.toggle('green', prefs.fast);
+    },
+  }, `Fast animations: ${prefs.fast ? 'ON' : 'OFF'}`);
+  openSheet('Menu',
     h('div', { class: 'stack' },
       h('button', { class: 'btn', onclick: () => { closeSheet(); howToPlay(); } }, 'How to play'),
       run && h('button', { class: 'btn', onclick: () => { closeSheet(); deckSheet(); } }, 'View deck'),
+      fastBtn,
       run && h('button', {
         class: 'btn red',
-        onclick: () => { closeSheet(); run = null; busy = false; render(); },
+        onclick: () => confirmSheet('Abandon run?', 'Your army, Generals and gold will be lost for good.', 'Abandon', () => {
+          clearSave(); run = null; busy = false; selected = null; render();
+        }),
       }, 'Abandon run'),
-      h('a', { class: 'btn blue', href: '../../index.html', style: { textAlign: 'center', textDecoration: 'none' } }, 'All games'),
-      h('button', { class: 'btn', onclick: closeSheet }, 'Close'),
+      h('a', { class: 'btn blue', href: '../../index.html' }, 'All games'),
     ),
   );
 }
 
 function howToPlay() {
-  openSheet(
-    h('h3', {}, 'How to play'),
-    h('ul', { class: 'howto' },
-      h('li', {}, 'Each clash, play one card from your hand against the enemy\'s face-up card. Higher rank wins.'),
-      h('li', {}, 'Win, and every card in the pot scores ', h('span', { class: 'blue-text' }, 'Chips'), ' × ', h('span', { class: 'red-text' }, 'Mult'), ' toward the Glory target.'),
-      h('li', {}, 'Lose, and your card is captured for the rest of the battle.'),
-      h('li', {}, h('span', { class: 'gold-text' }, 'Tie = WAR!'), ' Both sides throw 3 cards into the pot and you fight again. Each War doubles the payout.'),
-      h('li', {}, 'Peasant\'s Revenge: a 2 topples an Ace. (It works against you, too.)'),
-      h('li', {}, 'Swap a card to discard it and draw a new one. Swaps are limited.'),
-      h('li', {}, 'Beat the Skirmish, Siege and Boss of each Ante. Survive 4 Antes to win.'),
-      h('li', {}, 'Between battles, recruit captured enemies, hire Generals that bend the rules, and buy Orders to upgrade your cards.'),
-      h('li', {}, 'Tip: tap a selected card again to play it.'),
+  const sec = (t, ...items) => [h('div', { class: 'howto-h' }, t), h('ul', { class: 'howto' }, items.map((i) => h('li', {}, i)))];
+  openSheet('How to play',
+    sec('The clash',
+      'Play one card from your hand against the enemy\'s face-up card. Higher rank wins.',
+      ['Win: every card in the pot scores ', h('span', { class: 'blue-text' }, 'Chips'), ' × ', h('span', { class: 'red-text' }, 'Mult'), ' toward the Glory target.'],
+      'Lose: your card is captured for the rest of the battle.',
+      [h('span', { class: 'gold-text' }, 'Tie = WAR!'), ' Both sides throw 3 cards into the pot and you fight again. Each War doubles the payout.'],
+      'Peasant\'s Revenge: a 2 topples an Ace. It works against you, too.',
     ),
-    h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: closeSheet }, 'Got it')),
+    sec('Controls',
+      'Tap a card to see what it would score. Tap it again (or press Play) to fight.',
+      'Swap discards the selected card and draws a new one. Swaps are limited.',
+      'Tap any General or card in your deck to read what it does.',
+    ),
+    sec('The campaign',
+      'Each Ante is a Skirmish, a Siege and a Boss with a nasty rule. Survive 4 Antes to win.',
+      'After a battle, recruit a captured enemy card, then visit the Market to hire Generals and buy Orders that upgrade your cards.',
+      'Unused Clashes pay $1 each, and you earn $1 interest per $5 you hold (max $5).',
+      'Your run saves automatically, so you can close the tab and come back later.',
+    ),
+    h('div', { class: 'btns' }, h('button', { class: 'btn gold', onclick: closeSheet }, 'Got it')),
   );
 }
 
@@ -195,23 +257,56 @@ function sortedDeck() {
   return run.deck.slice().sort((a, b) => order[a.suit] - order[b.suit] || b.rank - a.rank);
 }
 
-function deckSheet({ title, onPick } = {}) {
+function cardSheet(c) {
+  const e = c.ench && W.ENCH[c.ench];
+  openSheet(cardName(c),
+    h('div', { class: 'detail' },
+      cardEl(c, { scale: 1.1, animate: true }),
+      h('div', { class: 'detail-body' },
+        h('p', { class: 'detail-desc' }, `Fights as ${c.rank > 10 ? cardName(c).split(' ')[0] : c.rank} · scores ${chipValue(c.rank)} chips.`),
+        e ? h('p', {}, h('span', { class: 'gold-text' }, e.name + ': '), e.desc + '.') : h('p', { class: 'dim' }, 'No upgrades. Visit the Market for Orders.'),
+      ),
+    ),
+    h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => deckSheet() }, '← Back to deck')),
+  );
+}
+
+function deckSheet({ title, onPick, hint } = {}) {
   const grid = h('div', { class: 'deck-grid' });
   for (const c of sortedDeck()) {
-    const v = cardView(c, 0.62, { animate: false, cls: onPick ? 'pickable' : '' });
-    if (onPick) v.addEventListener('click', () => onPick(c));
+    const v = cardView(c, 0.62, { animate: false, cls: 'pickable' });
+    v.addEventListener('click', () => (onPick ? onPick(c) : cardSheet(c)));
     grid.append(v);
   }
-  openSheet(
-    h('h3', {}, title || `Your army · ${run.deck.length} cards`),
+  const counts = { H: 0, D: 0, S: 0, C: 0 };
+  let faces = 0;
+  let ench = 0;
+  for (const c of run.deck) { counts[c.suit]++; if (c.rank >= 11) faces++; if (c.ench) ench++; }
+  const summary = h('div', { class: 'deck-sum' },
+    ...['H', 'D', 'S', 'C'].map((k) => h('span', { style: { color: SUIT_COLOR[k] } }, `${SUIT_GLYPH[k]}${counts[k]}`)),
+    h('span', {}, `Faces/Aces ${faces}`),
+    h('span', { class: 'gold-text' }, `Upgraded ${ench}`),
+  );
+  openSheet(title || `Your army · ${run.deck.length} cards`,
+    hint && h('p', { class: 'dim small' }, hint),
+    summary,
     grid,
-    h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: closeSheet }, onPick ? 'Cancel' : 'Close')),
   );
 }
 
 // ---------------------------------------------------------------- title
+function startNewRun() {
+  sfx.fanfare();
+  run = W.newRun(chosenKingdom);
+  W.startBattle(run);
+  ui.showBlind = true;
+  render();
+  if (!prefs.seenHowTo) { prefs.seenHowTo = true; savePrefs(); howToPlay(); }
+}
+
 function renderTitle() {
   const best = loadBest();
+  const saved = loadSavedRun();
   const grid = h('div', { class: 'kingdoms' });
   for (const k of W.KINGDOMS) {
     const g = W.GENERAL_BY_ID[k.general];
@@ -235,19 +330,25 @@ function renderTitle() {
       h('h1', {}, 'PLEBES', h('br'), 'AT WAR'),
       h('p', {}, 'The card game War, turned into a roguelike.'),
     ),
-    h('div', { class: 'h2' }, 'Choose your kingdom'),
+    saved && h('button', {
+      class: 'btn green continue', onclick: () => {
+        sfx.select();
+        run = saved;
+        ui.showBlind = run.phase === 'battle' && run.battle.clashNo === 1 && !run.battle.pot.length;
+        render();
+      },
+    }, h('div', {}, 'Continue run'),
+      h('div', { class: 'btn-sub' }, `${W.KINGDOMS.find((k) => k.id === saved.kingdom)?.name} · Ante ${saved.ante} · ${saved.blind === 2 ? 'Boss' : W.BLIND_NAMES[saved.blind]} · $${saved.gold}`)),
+    h('div', { class: 'h2' }, saved ? 'Or start fresh' : 'Choose your kingdom'),
     grid,
     h('button', {
       class: 'btn gold', onclick: () => {
-        sfx.fanfare();
-        run = W.newRun(chosenKingdom);
-        W.startBattle(run);
-        ui.showBlind = true;
-        render();
+        if (saved) confirmSheet('Start a new run?', 'This replaces the run you have in progress.', 'New run', startNewRun, 'gold');
+        else startNewRun();
       },
     }, 'March to war'),
     h('button', { class: 'btn', onclick: howToPlay }, 'How to play'),
-    best && h('div', { class: 'center dim' }, `Best: ${best.battles} battles won · reached Ante ${best.ante} · best clash ${fmt(best.bestClash || 0)}`),
+    best && h('div', { class: 'panel best' }, h('div', { class: 'sec-title' }, 'Hall of fame'), `${best.battles} battles won · Ante ${best.ante} · best clash ${fmt(best.bestClash || 0)}`),
   ));
 }
 
@@ -308,8 +409,7 @@ function renderBattle(field = {}) {
     field.mine ? cardView(field.mine, big, { cls: 'rise' }) : null,
   );
 
-  const peekN = W.hasMod(run, 'peek') ? 1 : 0;
-  const peeks = peekN && !field.enemy ? W.enemyPeek(run, 2).slice(1, 2) : [];
+  const peeks = W.hasMod(run, 'peek') && !field.enemy ? W.enemyPeek(run, 2).slice(1, 2) : [];
   const enemyMeta = h('div', { class: 'enemy-meta' },
     cardEl(null, { scale: 0.18, back: 'red' }),
     `${b.enemyDeck.length} left`,
@@ -320,7 +420,7 @@ function renderBattle(field = {}) {
 
   const potCount = b.pot.length;
   refs.pot = h('div', { class: 'pot' },
-    b.depth > 0 ? [`WAR x${Math.pow(W.hasMod(run, 'warBase') ? 3 : 2, b.depth)}`, h('br'), `${potCount} in pot`] : '');
+    b.depth > 0 ? [`WAR x${W.warMultiplier(run, b.depth)}`, h('br'), `${potCount} in pot`] : '');
 
   refs.field = h('div', { class: 'field' },
     h('div', { class: 'side' }, h('div', { class: 'lbl' }, b.boss ? b.boss.name : 'Enemy'), refs.enemySlot, enemyMeta, spy),
@@ -330,9 +430,15 @@ function renderBattle(field = {}) {
   );
 
   // scorer
-  refs.chips = h('div', { class: 'box chips' }, '–');
-  refs.mult = h('div', { class: 'box mult' }, '–');
-  refs.stepLabel = h('div', { class: 'step-label' }, b.depth > 0 ? 'Play another card to settle the War!' : '');
+  const pv = selected && !busy && !field.mine && !fog ? W.previewClash(run, selected) : null;
+  refs.chips = h('div', { class: 'box chips' + (pv ? ' ghost' : '') }, pv?.outcome === 'win' || pv?.gain ? fmt(pv.chips) : '–');
+  refs.mult = h('div', { class: 'box mult' + (pv ? ' ghost' : '') }, pv?.outcome === 'win' || pv?.gain ? fmt(pv.mult) : '–');
+  let label = b.depth > 0 ? h('span', { class: 'gold-text' }, `WAR x${W.warMultiplier(run, b.depth)} — play another card to settle it!`) : 'Pick a card to fight with.';
+  if (pv?.outcome === 'win') label = ['Wins for ', h('span', { class: 'gold-text' }, `+${fmt(pv.gain)} Glory`), pv.goldGain ? h('span', { class: 'gold-text' }, ` +$${pv.goldGain}`) : ''];
+  else if (pv?.outcome === 'tie') label = [h('span', { class: 'gold-text' }, 'Starts a WAR!'), ` Next win pays x${pv.nextMult}.`];
+  else if (pv?.outcome === 'lose') label = pv.gain ? ['Loses, but Second Wind scores ', h('span', { class: 'gold-text' }, `+${fmt(pv.gain)}`)] : [h('span', { class: 'red-text' }, 'Loses'), ' — this card would be captured.'];
+  else if (selected && fog) label = 'The Fog Queen hides her card…';
+  refs.stepLabel = h('div', { class: 'step-label' }, label);
   const scorer = h('div', { class: 'scorer' }, refs.chips, h('div', { class: 'x' }, '×'), refs.mult);
 
   // hand
@@ -341,8 +447,7 @@ function renderBattle(field = {}) {
   for (const c of b.hand) {
     const v = cardView(c, hs, { cls: c.id === selected ? 'sel' : '' });
     if (c.id === selected) {
-      const o = W.preview(run, c.id);
-      if (o && !fog) v.append(h('div', { class: 'hint ' + o }, { win: 'WIN', lose: 'LOSE', tie: 'WAR!' }[o]));
+      if (pv) v.append(h('div', { class: 'hint ' + pv.outcome }, { win: 'WIN', lose: 'LOSE', tie: 'WAR!' }[pv.outcome]));
     }
     v.addEventListener('click', () => onCardTap(c.id));
     hand.append(v);
@@ -368,7 +473,7 @@ function renderBattle(field = {}) {
     hand,
     actions,
     h('div', { class: 'subrow' },
-      h('span', {}, `Lost: ${b.lost.length} · Captured: ${b.spoils.length}`),
+      h('span', {}, `Fallen: ${b.lost.length} · Prisoners: ${b.spoils.length}`),
       h('button', { class: 'linkish', onclick: () => deckSheet() }, 'View deck'),
     ),
   ));
@@ -412,6 +517,7 @@ async function doPlay() {
   selected = null;
   const res = W.play(run, id);
   if (!res) { busy = false; return; }
+  saveRun(); // commit the clash right away so a refresh can't re-roll it
 
   sfx.flip();
   render({ mine: res.mine, enemy: res.theirs });
@@ -419,10 +525,12 @@ async function doPlay() {
 
   if (res.outcome === 'tie') {
     sfx.war();
+    buzz([40, 40, 80]);
     showBanner('war', 'WAR!');
     refs.field.classList.add('shake');
     refs.stepLabel.innerHTML = '';
-    refs.stepLabel.append(h('span', { class: 'gold-text' }, `Each side throws ${Math.min(3, res.burned.length)} cards into the pot!`));
+    const mineBurned = res.burned.filter((x) => !x.enemy).length;
+    refs.stepLabel.append(h('span', { class: 'gold-text' }, `You throw ${mineBurned}, they throw ${res.burned.length - mineBurned}. The pot grows!`));
     await sleep(1100);
     busy = false;
     render();
@@ -436,6 +544,7 @@ async function doPlay() {
     await scoreSteps(res);
   } else {
     sfx.lose();
+    buzz(60);
     showBanner('lose', res.depth > 0 ? 'WAR LOST' : 'Defeat');
     refs.playerSlot.classList.add('shake');
     if (res.gain > 0) {
@@ -445,7 +554,9 @@ async function doPlay() {
       await sleep(500);
       await addScore(res.gain);
     } else {
-      refs.stepLabel.textContent = `Your ${cardName(res.mine)} was captured.`;
+      refs.stepLabel.textContent = res.shielded
+        ? `Shield Wall! Your ${cardName(res.mine)} escapes back to your deck.`
+        : `Your ${cardName(res.mine)} was captured.`;
     }
     await sleep(700);
   }
@@ -535,7 +646,7 @@ function renderReward() {
     const v = cardView(c, Math.min(1, handScale(3)), { cls: 'pickable' });
     v.addEventListener('click', () => {
       sfx.coin();
-      toast(`${cardName(c)} joins your army!`);
+      toast(`${cardName(c)} joins your army!`, { kind: 'good' });
       W.recruit(run, c.id);
       render();
     });
@@ -543,7 +654,8 @@ function renderReward() {
   }
   app.append(h('div', { class: 'screen' },
     topbar(`Ante ${run.ante} · Victory`),
-    h('div', { class: 'big-msg gold' }, 'Battle won!'),
+    h('div', { class: 'big-msg gold' }, b.boss ? `${b.boss.name}` : 'Battle won!'),
+    b.boss && h('div', { class: 'center gold-text' }, 'has been toppled!'),
     h('div', { class: 'center dim' }, `${fmt(b.score)} Glory (target ${fmt(b.target)})`),
     h('div', { class: 'panel rows' },
       h('div', { class: 'r' }, h('span', {}, `${b.boss ? 'Boss' : W.BLIND_NAMES[run.blind]} defeated`), h('span', { class: 'gold-text' }, `$${r.base}`)),
@@ -555,7 +667,7 @@ function renderReward() {
       ? [h('div', { class: 'h2' }, 'Recruit a prisoner'),
          h('div', { class: 'center dim', style: { fontSize: '13px' } }, 'Captured enemy soldiers. Tap one to add it to your deck for good.'),
          row,
-         h('button', { class: 'btn', onclick: () => { W.recruit(run, null); render(); } }, 'Skip')]
+         h('button', { class: 'btn', onclick: () => { sfx.coin(); toast('Prisoners ransomed for $1', { kind: 'gold' }); W.recruit(run, null); render(); } }, 'Ransom them instead (+$1)')]
       : h('button', { class: 'btn gold', onclick: () => { W.recruit(run, null); render(); } }, 'To the market'),
   ));
 }
@@ -575,8 +687,8 @@ function renderShop() {
       h('button', {
         class: 'btn gold small', disabled: (item.sold || run.gold < item.cost) || null,
         onclick: () => {
-          if (run.generals.length >= W.BASE.generals) { toast('Your ranks are full. Tap a General to sell one.'); return; }
-          if (W.buyGeneral(run, idx)) { sfx.coin(); toast(`${def.name} hired!`); render(); }
+          if (run.generals.length >= W.BASE.generals) { toast('Your ranks are full. Tap a General above to sell one.', { kind: 'bad', ms: 2200 }); sfx.lose(); return; }
+          if (W.buyGeneral(run, idx)) { sfx.coin(); toast(`${def.name} hired!`, { kind: 'good' }); render(); }
         },
       }, item.sold ? 'Hired' : `$${item.cost}`),
     ));
@@ -587,7 +699,7 @@ function renderShop() {
     const def = W.ORDER_BY_ID[item.id];
     orders.append(h('div', { class: 'panel item' + (item.sold ? ' sold' : '') },
       h('div', { class: 'rar common' }, 'Order'),
-      h('div', { class: 'order-art ' + item.id }, ORDER_ICON[item.id]),
+      h('div', { class: 'order-art oa-' + item.id }, ORDER_ICON[item.id]),
       h('div', { class: 'iname' }, def.name),
       h('div', { class: 'idesc' }, def.desc),
       h('button', {
@@ -602,8 +714,15 @@ function renderShop() {
   ));
 
   const nextLabel = run.blind === 2 ? `Ante ${run.ante + 1}` : W.BLIND_NAMES[run.blind + 1];
+  const nextTarget = run.blind === 2 ? W.targetFor(run.ante + 1, 0) : W.targetFor(run.ante, run.blind + 1);
+  const lastStop = run.blind === 2 && run.ante >= W.ANTES && !run.endless;
   app.append(h('div', { class: 'screen' },
     topbar('Market'),
+    h('div', { class: 'shop-intel' },
+      lastStop ? h('span', { class: 'gold-text' }, 'All Antes cleared: one last stop before victory!')
+        : [`Next: ${nextLabel} · `, h('span', { class: 'gold-text' }, `${fmt(nextTarget)} Glory`),
+           run.blind < 2 && [h('br'), 'Boss this Ante: ', h('span', { class: 'red-text' }, run.boss.name), ` (${run.boss.desc})`]],
+    ),
     h('div', { class: 'sec-title' }, `Your Generals (${run.generals.length}/${W.BASE.generals}) · tap one to sell`),
     generalsStrip(0.6, { sell: true }),
     h('div', { class: 'sec-title' }, 'Generals for hire'),
@@ -635,16 +754,17 @@ function buyOrderFlow(idx) {
   if (!def.needsCard) {
     if (W.buyOrder(run, idx)) {
       sfx.coin();
-      toast(`${cardName(item.result)} answers the call!`, 1800);
+      toast(`${cardName(item.result)} answers the call!`, { kind: 'good', ms: 2000 });
       render();
     }
     return;
   }
   deckSheet({
     title: `${def.name}: pick a card`,
+    hint: def.desc,
     onPick: (c) => {
-      if (item.id === 'promote' && c.rank >= 14) { toast('Aces cannot rise higher.'); return; }
-      if (item.id === 'desert' && run.deck.length <= 8) { toast('You need at least 8 cards.'); return; }
+      if (item.id === 'promote' && c.rank >= 14) { toast('Aces cannot rise any higher.', { kind: 'bad' }); return; }
+      if (item.id === 'desert' && run.deck.length <= 8) { toast('Your army needs at least 8 cards.', { kind: 'bad' }); return; }
       const before = cardName(c);
       if (W.buyOrder(run, idx, c.id)) {
         sfx.coin();
@@ -656,7 +776,7 @@ function buyOrderFlow(idx) {
           promote: `${before} promoted to ${cardName(c)}!`,
           desert: `${before} deserted.`,
         }[item.id];
-        toast(msg, 1600);
+        toast(msg, { kind: 'good', ms: 1800 });
         render();
       }
     },
@@ -702,6 +822,7 @@ function renderVictory() {
 // ---------------------------------------------------------------- router
 function render(field) {
   app.innerHTML = '';
+  if (!busy) saveRun();
   if (!run) return renderTitle();
   if (ui.showBlind && run.phase === 'battle') return renderBlind();
   switch (run.phase) {
@@ -719,7 +840,7 @@ window.addEventListener('resize', () => {
   rt = setTimeout(() => { if (!busy) render(); }, 150);
 });
 
-// Debug hook for testing in the console.
+// Test hook (used by the headless playtest scripts).
 window.__war = { get run() { return run; }, W, render };
 
 document.fonts?.load('16px BoldPixels').finally(() => {});

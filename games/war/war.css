@@ -159,12 +159,12 @@
   width: 63px; height: 88px; border: var(--px) solid var(--paper); background: var(--ink-2);
   display: grid; place-items: center; font-size: 30px;
 }
-.order-art.forge { background: #6b7385; }
-.order-art.banner { background: #8b2632; }
-.order-art.gild { background: #a5781c; }
-.order-art.promote { background: #2f6b45; }
-.order-art.desert { background: #3d3550; }
-.order-art.conscript { background: #2c4d80; }
+.order-art.oa-forge { background: #6b7385; }
+.order-art.oa-banner { background: #8b2632; }
+.order-art.oa-gild { background: #a5781c; }
+.order-art.oa-promote { background: #2f6b45; }
+.order-art.oa-desert { background: #3d3550; }
+.order-art.oa-conscript { background: #2c4d80; }
 .shop-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sec-title { font-size: 13px; text-transform: uppercase; opacity: .7; margin: 2px 0 -4px; }
 
@@ -179,7 +179,26 @@
   padding: 14px 14px max(16px, env(safe-area-inset-bottom));
   animation: rise .18s steps(3);
 }
-.sheet h3 { margin: 0 0 6px; font-weight: normal; font-size: 22px; }
+.sheet-head {
+  display: flex; align-items: center; gap: 8px; margin: -4px 0 10px; padding-bottom: 8px;
+  border-bottom: var(--px) solid var(--ink-2);
+}
+.sheet-title { flex: 1; font-size: 22px; line-height: 1.1; }
+.sheet-x { font-size: 18px; padding: 4px 8px; border: 2px solid var(--ink-2); }
+.detail { display: flex; gap: 14px; align-items: flex-start; }
+.detail-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.detail-desc { font-size: 17px !important; line-height: 1.3; }
+.small { font-size: 12px; }
+.howto-h { font-size: 15px; color: var(--gold); text-transform: uppercase; margin-top: 8px; }
+.howto { margin: 4px 0 0; padding-left: 18px; }
+.deck-sum { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; margin: 0 0 10px; }
+.shop-intel { font-size: 13px; text-align: center; line-height: 1.35; background: var(--ink); border: 2px solid var(--ink-2); padding: 6px; }
+.best { text-align: center; font-size: 14px; padding: 8px; }
+.best .sec-title { margin: 0 0 4px; }
+.btn.continue { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.btn-sub { font-size: 12px; text-transform: none; opacity: .9; }
+a.btn { display: block; text-align: center; text-decoration: none; }
+.scorer .box.ghost { opacity: .55; }
 .sheet p { margin: 6px 0; font-size: 15px; line-height: 1.3; }
 .sheet .row { display: flex; gap: 12px; align-items: flex-start; }
 .sheet .btns { display: flex; gap: 8px; margin-top: 12px; }
@@ -187,10 +206,17 @@
 .howto li { margin: 6px 0; font-size: 14px; line-height: 1.3; }
 
 .toast {
-  position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 60;
-  background: var(--paper); color: var(--ink); border: var(--px) solid var(--ink); padding: 8px 12px 6px; font-size: 16px;
-  animation: rise .15s steps(3); pointer-events: none; text-align: center;
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 96px); transform: translateX(-50%); z-index: 60;
+  width: max-content; max-width: min(92vw, 480px);
+  background: var(--paper); color: var(--ink); border: var(--px) solid var(--ink);
+  box-shadow: 0 0 0 var(--px) var(--paper), 0 6px 0 rgba(0,0,0,.35);
+  padding: 9px 14px 7px; font-size: 16px; line-height: 1.2;
+  animation: toast-in .18s steps(3); pointer-events: none; text-align: center;
 }
+.toast.good { background: var(--green); color: var(--paper); }
+.toast.bad { background: var(--red); color: var(--paper); }
+.toast.gold { background: var(--gold); color: var(--ink); }
+@keyframes toast-in { from { transform: translate(-50%, 20px); opacity: 0 } to { transform: translate(-50%, 0); opacity: 1 } }
 
 .big-msg { text-align: center; font-size: 46px; line-height: 1; margin-top: 18px; }
 .big-msg.red { color: var(--red); }

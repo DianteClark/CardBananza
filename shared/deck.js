@@ -25,8 +25,9 @@ let uid = 0;
 export function makeCard(rank, suit, extra = {}) {
   return { id: ++uid, rank, suit, ench: null, ...extra };
 }
-export function cloneCard(c) {
-  return { ...c, id: ++uid };
+// After loading saved data, make sure new ids never collide with saved ones.
+export function syncUid(maxId) {
+  uid = Math.max(uid, maxId | 0);
 }
 export function fullDeck(suits = SUITS, ranks = RANKS) {
   const d = [];
@@ -34,16 +35,17 @@ export function fullDeck(suits = SUITS, ranks = RANKS) {
   return d;
 }
 
-// Small seeded RNG so runs can be replayed / simulated.
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+// Small seeded RNG (mulberry32). Its state lives on rng.s so runs can be saved and resumed.
+export function makeRng(seed) {
+  const rng = function () {
+    rng.s = (rng.s + 0x6d2b79f5) >>> 0;
+    let t = rng.s;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  rng.s = seed >>> 0;
+  return rng;
 }
 export function shuffle(arr, rng = Math.random) {
   for (let i = arr.length - 1; i > 0; i--) {

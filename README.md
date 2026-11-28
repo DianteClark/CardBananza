@@ -4,7 +4,7 @@ Classic card games, remixed into roguelikes. All the games share one launcher an
 
 ## ▶ Play: https://dianteclark.github.io/CardBananza/
 
-Everything runs in the browser and works on phones. There's no build step and no install.
+Built for phones: open the link and play in your mobile browser. There's no build step and no install.
 
 ## Games
 
@@ -24,7 +24,9 @@ War, turned into a deckbuilder.
 - **War:** a tie throws 3 cards from each side into the pot, and you fight again. Every War doubles the payout.
 - **Peasant's Revenge:** a 2 topples an Ace, and it works against you too.
 - **Run:** 4 Antes of Skirmish → Siege → Boss. Each boss has a rule twist. After you win, endless mode unlocks.
-- **Between battles:** recruit captured enemy cards, hire **Generals** (26 rule-bending "Jokers"), and buy **Orders** that Steel, Banner, Gild, Promote or remove cards.
+- **Live preview:** tap a card to see whether it wins, loses or starts a War, and exactly what it would score.
+- **Auto-save:** close the tab mid-run and pick up where you left off.
+- **Between battles:** recruit captured enemy cards, hire **Generals** (29 rule-bending "Jokers"), and buy **Orders** that Steel, Banner, Gild, Promote or remove cards.
 
 ## Project layout
 
