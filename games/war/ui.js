@@ -387,11 +387,13 @@ function renderBattle(field = {}) {
   // status
   const pct = Math.min(100, (b.score / b.target) * 100);
   const stats = h('div', { class: 'stats' },
-    h('div', { class: 'stat target' }, h('div', { class: 'k' }, 'Target'), h('div', { class: 'v' }, fmt(b.target))),
+    h('div', { class: 'stat target' }, h('div', { class: 'k' }, 'Target'), h('div', { class: 'v' }, fmt(b.target)),
+      h('div', { class: 'need' }, b.score >= b.target ? 'reached!' : `need ${fmt(b.target - b.score)}`)),
     h('div', { class: 'stat score' }, h('div', { class: 'k' }, 'Glory'),
       refs.score = h('div', { class: 'v' }, fmt(b.score)),
       h('div', { class: 'progress' }, refs.progress = h('i', { style: { width: pct + '%' } }))),
-    h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Clashes'), h('div', { class: 'v' }, b.clashesLeft)),
+    h('div', { class: 'stat' + (b.clashesLeft === 1 ? ' warn' : '') }, h('div', { class: 'k' }, 'Clashes'),
+      h('div', { class: 'v' }, b.clashesLeft === 1 ? 'LAST' : b.clashesLeft)),
     h('div', { class: 'stat' }, h('div', { class: 'k' }, 'Swaps'), h('div', { class: 'v' }, b.swapsLeft)),
   );
 
@@ -434,7 +436,12 @@ function renderBattle(field = {}) {
   refs.chips = h('div', { class: 'box chips' + (pv ? ' ghost' : '') }, pv?.outcome === 'win' || pv?.gain ? fmt(pv.chips) : '–');
   refs.mult = h('div', { class: 'box mult' + (pv ? ' ghost' : '') }, pv?.outcome === 'win' || pv?.gain ? fmt(pv.mult) : '–');
   let label = b.depth > 0 ? h('span', { class: 'gold-text' }, `WAR x${W.warMultiplier(run, b.depth)} — play another card to settle it!`) : 'Pick a card to fight with.';
-  if (pv?.outcome === 'win') label = ['Wins for ', h('span', { class: 'gold-text' }, `+${fmt(pv.gain)} Glory`), pv.goldGain ? h('span', { class: 'gold-text' }, ` +$${pv.goldGain}`) : ''];
+  const remaining = b.target - b.score;
+  if (pv?.outcome === 'win') {
+    label = ['Wins for ', h('span', { class: 'gold-text' }, `+${fmt(pv.gain)} Glory`), pv.goldGain ? h('span', { class: 'gold-text' }, ` +$${pv.goldGain}`) : ''];
+    if (pv.gain >= remaining) label.push(h('span', { class: 'green-text' }, ' — takes the battle!'));
+    else if (b.clashesLeft === 1) label.push(h('span', { class: 'red-text' }, ` — ${fmt(remaining - pv.gain)} short!`));
+  }
   else if (pv?.outcome === 'tie') label = [h('span', { class: 'gold-text' }, 'Starts a WAR!'), ` Next win pays x${pv.nextMult}.`];
   else if (pv?.outcome === 'lose') label = pv.gain ? ['Loses, but Second Wind scores ', h('span', { class: 'gold-text' }, `+${fmt(pv.gain)}`)] : [h('span', { class: 'red-text' }, 'Loses'), ' — this card would be captured.'];
   else if (selected && fog) label = 'The Fog Queen hides her card…';
@@ -569,7 +576,12 @@ async function doPlay() {
   } else if (r === 'lost') {
     sfx.doom();
     saveBest();
-    await sleep(400);
+    refs.field.querySelector('.banner')?.remove();
+    const b = run.battle;
+    showBanner('lose', b.lossReason === 'cards' ? 'No soldiers left' : 'Out of clashes');
+    refs.stepLabel.innerHTML = '';
+    refs.stepLabel.append(h('span', { class: 'red-text' }, `${fmt(b.score)} of ${fmt(b.target)} Glory: ${fmt(b.target - b.score)} short.`));
+    await sleep(1800);
   }
   render();
 }
@@ -799,8 +811,15 @@ function renderGameOver() {
   const b = run.battle;
   app.append(h('div', { class: 'screen' },
     topbar('Defeat'),
-    h('div', { class: 'big-msg red' }, 'Your army', h('br'), 'has fallen'),
-    h('div', { class: 'center dim' }, `${fmt(b.score)} of ${fmt(b.target)} Glory`),
+    h('div', { class: 'big-msg red' }, b.lossReason === 'cards' ? ['No soldiers', h('br'), 'left to fight'] : ['Out of', h('br'), 'clashes']),
+    h('div', { class: 'panel loss-why' },
+      h('div', {}, `You won ${b.clashesWon || 0} of ${b.totalClashes} clashes, but this battle needed `,
+        h('span', { class: 'gold-text' }, `${fmt(b.target)} Glory`), '.'),
+      h('div', {}, `You reached ${fmt(b.score)}: `, h('span', { class: 'red-text' }, `${fmt(b.target - b.score)} short`), '.'),
+      h('div', { class: 'dim small' }, b.lossReason === 'cards'
+        ? 'Every card in your hand and deck was captured.'
+        : 'Winning a clash isn\'t enough on its own. Bigger pots, Wars and Generals score the Glory you need.'),
+    ),
     generalsStrip(0.55),
     statsPanel(),
     h('button', { class: 'btn gold', onclick: () => { run = null; render(); } }, 'New run'),

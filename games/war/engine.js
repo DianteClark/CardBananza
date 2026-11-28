@@ -393,6 +393,7 @@ function finishClash(run, res, outcome) {
   if (outcome === 'win') {
     if (depth > 0) run.stats.warsWon = (run.stats.warsWon || 0) + 1;
     b.streak++;
+    b.clashesWon = (b.clashesWon || 0) + 1;
     run.stats.wins++;
     // Your cards return to the discard; enemy cards become spoils you may recruit later.
     for (const p of pot) (p.enemy ? b.spoils : b.discard).push(p.card);
@@ -417,7 +418,10 @@ function finishClash(run, res, outcome) {
   refill(run);
 
   if (b.score >= b.target) b.result = 'won';
-  else if (b.clashesLeft <= 0 || !b.hand.length) b.result = 'lost';
+  else if (b.clashesLeft <= 0 || !b.hand.length) {
+    b.result = 'lost';
+    b.lossReason = b.clashesLeft <= 0 ? 'clashes' : 'cards';
+  }
   res.battleResult = b.result;
   if (b.result === 'won') onBattleWon(run);
   if (b.result === 'lost') run.phase = 'gameover';
