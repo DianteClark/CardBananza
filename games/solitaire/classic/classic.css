@@ -1,0 +1,37 @@
+/* Solitaire — Classic (Klondike) */
+.logo h1 { text-shadow: 3px 3px 0 var(--purple); }
+#app { padding-left: 6px; padding-right: 6px; }
+
+.sstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sstats .pbox { background: var(--ink); border: 2px solid var(--ink-2); text-align: center; padding: 4px 4px 3px; }
+.sstats .k { font-size: 10px; opacity: .7; text-transform: uppercase; }
+.sstats .v { font-size: 18px; line-height: 1.1; }
+
+.toprow, .tableau { display: grid; grid-template-columns: repeat(7, var(--cw)); gap: var(--gap); justify-content: center; }
+.spot {
+  width: var(--cw); height: var(--ch); border: 2px dashed var(--ink-2); display: grid; place-items: center;
+  font-size: 16px; color: var(--ink-2); position: relative;
+}
+.spot.f { border-style: solid; }
+.spot .glyph { font-size: 20px; opacity: .8; }
+.waste { position: relative; width: var(--cw); height: var(--ch); }
+.waste .card { position: absolute; top: 0; }
+.col { position: relative; width: var(--cw); }
+.card { position: absolute; left: 0; cursor: pointer; }
+.card .pc { display: block; }
+.idx {
+  position: absolute; top: 1px; left: 1px; font-size: 11px; line-height: 1; padding: 2px 2px 1px;
+  background: var(--paper); border: 1px solid var(--ink); pointer-events: none; letter-spacing: 0;
+}
+.idx.r { color: var(--red); }
+.idx.b { color: var(--ink); }
+.card.just { animation: cell-pop .28s steps(3); z-index: 3; }
+@keyframes cell-pop { 50% { transform: scale(1.12) } }
+.card.nope, .spot.nope { animation: shake .3s steps(6); }
+.card.hint, .spot.hint { outline: var(--px) solid var(--gold); outline-offset: 1px; z-index: 4; animation: glow .5s steps(2) 4; }
+@keyframes glow { 50% { outline-color: transparent; } }
+
+.sfoot { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: auto; }
+.sfoot .btn { font-size: 15px; padding: 9px 6px 8px; }
+.auto-btn { width: 100%; }
+.screen.full { min-height: calc(100dvh - 24px); }

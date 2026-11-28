@@ -1,0 +1,31 @@
+/* Trash — Classic */
+.logo h1 { text-shadow: 3px 3px 0 var(--green); }
+
+.opp { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: var(--ink); border: 2px solid var(--ink-2); }
+.opp.active { border-color: var(--gold); }
+.opp .who { width: 58px; font-size: 13px; line-height: 1.1; }
+.opp .who small { display: block; font-size: 10px; opacity: .7; }
+.opp .mini { display: flex; gap: 2px; flex-wrap: wrap; }
+
+.center-row { display: flex; justify-content: center; align-items: flex-end; gap: 16px; padding: 4px 0; }
+.pilebox { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; text-transform: uppercase; opacity: .95; }
+.pilebox .tap { cursor: pointer; }
+.pilebox.live .tap { outline: var(--px) solid var(--gold); outline-offset: 2px; animation: glow 1s steps(2) infinite; }
+.pilebox.empty .slotbox { border: var(--px) dashed var(--ink-2); }
+@keyframes glow { 50% { outline-color: transparent; } }
+.holding { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; text-transform: uppercase; }
+.holding .slotbox { border: var(--px) dashed var(--ink-2); display: grid; place-items: center; }
+
+.row-title { display: flex; justify-content: space-between; font-size: 13px; text-transform: uppercase; opacity: .85; }
+.myrow { display: grid; grid-template-columns: repeat(5, auto); justify-content: center; gap: 6px 6px; }
+.slot-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.slot-wrap .num { font-size: 12px; opacity: .7; line-height: 1; }
+.slot-wrap.target { cursor: pointer; }
+.slot-wrap.target .pc { outline: var(--px) solid var(--gold); outline-offset: 1px; animation: glow 0.8s steps(2) infinite; }
+.slot-wrap.target .num { color: var(--gold); opacity: 1; }
+.slot-wrap.gone { visibility: hidden; }
+.just { animation: flipin .22s steps(4); }
+.wild-tag {
+  position: absolute; top: 2px; right: 2px; background: var(--gold); color: var(--ink); font-size: 9px; padding: 1px 3px; line-height: 1;
+}
+.scores { display: flex; flex-direction: column; gap: 4px; }

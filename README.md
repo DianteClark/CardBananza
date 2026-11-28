@@ -14,8 +14,9 @@ Every game has two modes. **Classic** uses the real rules, and **Remix** is the 
 |---|---|---|
 | War | [Playable](https://dianteclark.github.io/CardBananza/games/war/classic/) | [Plebes at War](https://dianteclark.github.io/CardBananza/games/war/) |
 | Matches (Memory) | [Playable](https://dianteclark.github.io/CardBananza/games/matches/classic/): solo, vs CPU, 2 players | Matches in the Dark (planned) |
-| Solitaire | Planned | Solitaire Delve (planned) |
-| Go Fish | Planned | Tall Tales (planned) |
+| Solitaire (Klondike) | [Playable](https://dianteclark.github.io/CardBananza/games/solitaire/classic/): draw 1 or 3, undo, hints, auto-finish | Solitaire Delve (planned) |
+| Go Fish | [Playable](https://dianteclark.github.io/CardBananza/games/gofish/classic/): 1–3 CPUs with memory | Tall Tales (planned) |
+| Trash | [Playable](https://dianteclark.github.io/CardBananza/games/trash/classic/): 1–3 CPUs, quick or full game | In design |
 
 ### Plebes at War
 

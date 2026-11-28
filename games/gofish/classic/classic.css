@@ -1,0 +1,28 @@
+/* Go Fish — Classic */
+.logo h1 { text-shadow: 3px 3px 0 var(--blue); }
+
+.opps { display: grid; gap: 6px; }
+.opp {
+  background: var(--ink); border: var(--px) solid var(--ink-2); padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
+  cursor: pointer; font-family: inherit; color: var(--paper); text-align: left;
+}
+.opp.sel { border-color: var(--gold); }
+.opp.turn { box-shadow: 0 0 0 2px var(--blue); }
+.opp.out { opacity: .45; }
+.opp .top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.opp .backs { display: flex; height: 30px; }
+.opp .backs .pc { margin-right: -14px; }
+.books { display: flex; flex-wrap: wrap; gap: 3px; min-height: 16px; }
+.book { font-size: 11px; padding: 2px 4px 1px; background: var(--gold); color: var(--ink); line-height: 1; }
+
+.pond { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 92px; }
+.pond .stack-ct { display: flex; flex-direction: column; align-items: center; font-size: 11px; text-transform: uppercase; gap: 3px; }
+.pond .drawn { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; text-transform: uppercase; }
+.log { text-align: center; font-size: 15px; line-height: 1.3; min-height: 40px; }
+.log .old { opacity: .5; font-size: 12px; display: block; }
+
+.mine { display: flex; justify-content: space-between; align-items: center; font-size: 13px; text-transform: uppercase; opacity: .9; }
+.hand { position: relative; margin: 0 auto; }
+.hand .hc { position: absolute; top: 18px; cursor: pointer; transition: transform .08s; }
+.hand .hc.sel { transform: translateY(-16px); }
+.ask-btn { width: 100%; }

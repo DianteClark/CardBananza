@@ -9,7 +9,12 @@ export function h(tag, attrs = {}, ...kids) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k === 'class') el.className = v;
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') {
+      for (const [prop, val] of Object.entries(v)) {
+        if (prop.startsWith('--')) el.style.setProperty(prop, val); // CSS variables need setProperty
+        else el.style[prop] = val;
+      }
+    }
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v);
   }
@@ -131,4 +136,50 @@ export function store(key, fallback) {
     set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} },
     clear() { try { localStorage.removeItem(key); } catch (e) {} },
   };
+}
+
+// ---------------------------------------------------------------- common widgets
+export function muteButton() {
+  return h('button', {
+    class: 'icon-btn' + (sfx.muted ? ' dim' : ''), 'aria-label': 'Toggle sound',
+    onclick: (e) => { const m = sfx.toggle(); e.currentTarget.classList.toggle('dim', m); e.currentTarget.textContent = m ? 'SFX OFF' : 'SFX'; },
+  }, sfx.muted ? 'SFX OFF' : 'SFX');
+}
+
+// Top bar for an in-game screen: menu button, title, sound toggle, optional extra element.
+export function gameTopbar(title, onMenu, extra) {
+  return h('div', { class: 'topbar' },
+    h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Menu', onclick: () => { sfx.click(); onMenu(); } }, '≡'),
+    h('div', { class: 'title' }, title),
+    muteButton(),
+    extra,
+  );
+}
+
+// Top bar for a setup/title screen: back to the launcher, help button.
+export function setupTopbar(home, onHelp) {
+  return h('div', { class: 'topbar' },
+    h('a', { class: 'icon-btn', href: home, style: { textDecoration: 'none' } }, '← Games'),
+    h('div', { class: 'title' }),
+    onHelp && h('button', { class: 'icon-btn', 'aria-label': 'How to play', onclick: onHelp }, '?'),
+  );
+}
+
+// Segmented choice: entries = [[id, label, sub?], ...]. Calls onPick(id).
+export function choiceRow(entries, value, onPick) {
+  return h('div', { class: 'choice', style: { gridTemplateColumns: `repeat(${entries.length}, 1fr)` } },
+    entries.map(([id, label, sub]) => h('button', {
+      class: 'opt' + (value === id ? ' on' : ''),
+      onclick: () => { sfx.select(); onPick(id); },
+    }, label, sub && h('small', {}, sub))),
+  );
+}
+
+export function howToSheet(sections, done = 'Got it') {
+  const body = [];
+  for (const [title, items] of sections) {
+    if (title) body.push(h('div', { class: 'howto-h' }, title));
+    body.push(h('ul', { class: 'howto' }, items.map((i) => h('li', {}, i))));
+  }
+  openSheet('How to play', body, h('div', { class: 'btns' }, h('button', { class: 'btn gold', onclick: closeSheet }, done)));
 }

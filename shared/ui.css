@@ -113,3 +113,14 @@ a.btn { display: block; text-align: center; text-decoration: none; }
 .stat.warn .v { color: var(--red); }
 .green-text { color: #6fd18c; }
 .center > .pc { margin: 0 auto; }
+
+/* segmented choice buttons (setup screens) */
+.choice { display: grid; gap: 6px; }
+.opt {
+  background: var(--ink); color: var(--paper); border: var(--px) solid var(--ink-2);
+  padding: 9px 4px 7px; text-align: center; cursor: pointer; font-family: inherit; font-size: 15px;
+  display: flex; flex-direction: column; gap: 3px; align-items: center;
+}
+.opt small { font-size: 10px; opacity: .7; }
+.opt.on { border-color: var(--gold); color: var(--gold); }
+.status-line { text-align: center; font-size: 15px; min-height: 20px; line-height: 1.25; }
